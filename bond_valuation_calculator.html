@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bond Valuation Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#FFFFFF; --surface:#F6F8FB; --surface-alt:#EDF1F6; --border:#DCE2EA;
+  --text:#10151F; --text-mute:#5B6675; --text-faint:#8A93A3;
+  --blue:#0B5FFF; --blue-dk:#08307A; --blue-soft:#E7F0FF;
+  --navy:#101826; --green:#0E9F5F; --red:#D93025; --amber:#B5790A;
+  --shadow: 0 1px 2px rgba(16,21,31,0.04), 0 4px 14px rgba(16,21,31,0.05);
+  --radius: 8px;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+}
+[data-theme="dark"]{
+  --bg:#0A0E16; --surface:#111826; --surface-alt:#182234; --border:#26314A;
+  --text:#E9EEF6; --text-mute:#9AA6BA; --text-faint:#6B7690;
+  --blue:#4C8DFF; --blue-dk:#8FB8FF; --blue-soft:#152A4D;
+  --navy:#0A0E16; --green:#34D08A; --red:#F17167; --amber:#F0B429;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg); color:var(--text); font-family:var(--sans);
+  transition:background .25s ease, color .25s ease;
+  -webkit-font-smoothing:antialiased;
+}
+.app{max-width:1360px;margin:0 auto;padding:20px 24px 64px;}
+
+/* ---------- Header ---------- */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 0 18px;border-bottom:1px solid var(--border);margin-bottom:22px;
+}
+.brand{display:flex;align-items:center;gap:12px;}
+.brand-mark{
+  width:34px;height:34px;border-radius:7px;background:linear-gradient(135deg,var(--blue),var(--blue-dk));
+  display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--mono);font-weight:600;font-size:14px;
+  box-shadow:var(--shadow);
+}
+.brand-text h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.2px;}
+.brand-text span{font-size:11.5px;color:var(--text-mute);font-family:var(--mono);letter-spacing:.5px;text-transform:uppercase;}
+.topbar-actions{display:flex;gap:8px;align-items:center;}
+.icon-btn{
+  border:1px solid var(--border);background:var(--surface);color:var(--text);
+  border-radius:7px;padding:8px 12px;font-size:12.5px;font-family:var(--sans);font-weight:500;
+  cursor:pointer;display:flex;align-items:center;gap:6px;transition:.15s;
+}
+.icon-btn:hover{border-color:var(--blue);color:var(--blue);}
+.icon-btn.primary{background:var(--blue);color:#fff;border-color:var(--blue);}
+.icon-btn.primary:hover{background:var(--blue-dk);border-color:var(--blue-dk);color:#fff;}
+
+/* ---------- Layout ---------- */
+.layout{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start;}
+@media (max-width:980px){.layout{grid-template-columns:1fr;}}
+
+.panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;box-shadow:var(--shadow);
+}
+.panel + .panel{margin-top:16px;}
+.panel h2{margin:0 0 14px;font-size:12.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text-mute);}
+
+/* ---------- Inputs ---------- */
+.field{margin-bottom:16px;}
+.field-label{
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;
+  font-size:12.5px;font-weight:600;color:var(--text);
+}
+.field-label .val{font-family:var(--mono);color:var(--blue);font-weight:600;font-size:12.5px;}
+.field input[type="number"], .field select{
+  width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;
+  background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13.5px;
+}
+.field input[type="number"]:focus, .field select:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:var(--blue);}
+input[type="range"]{
+  width:100%;height:4px;-webkit-appearance:none;background:var(--surface-alt);border-radius:2px;margin-top:8px;
+}
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--blue);
+  cursor:pointer;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--blue);
+}
+input[type="range"]::-moz-range-thumb{
+  width:15px;height:15px;border-radius:50%;background:var(--blue);cursor:pointer;border:2px solid var(--bg);
+}
+.solve-toggle{display:flex;background:var(--surface-alt);border-radius:7px;padding:3px;margin-bottom:16px;}
+.solve-toggle button{
+  flex:1;padding:7px 6px;border:none;background:transparent;border-radius:5px;font-size:12px;font-weight:600;
+  color:var(--text-mute);cursor:pointer;font-family:var(--sans);
+}
+.solve-toggle button.active{background:var(--blue);color:#fff;}
+.tt{position:relative;display:inline-flex;align-items:center;margin-left:5px;}
+.tt .q{
+  width:14px;height:14px;border-radius:50%;background:var(--surface-alt);color:var(--text-faint);
+  font-size:10px;display:flex;align-items:center;justify-content:center;cursor:help;font-family:var(--sans);border:1px solid var(--border);
+}
+.tt .bubble{
+  visibility:hidden;opacity:0;position:absolute;bottom:135%;left:50%;transform:translateX(-50%);
+  background:var(--navy);color:#fff;font-size:11.5px;line-height:1.4;padding:8px 10px;border-radius:6px;width:210px;
+  z-index:50;transition:opacity .15s;font-weight:400;box-shadow:var(--shadow);
+}
+.tt:hover .bubble{visibility:visible;opacity:1;}
+.error-banner{
+  background:rgba(217,48,37,0.1);border:1px solid var(--red);color:var(--red);
+  padding:8px 10px;border-radius:6px;font-size:12px;margin-bottom:14px;display:none;font-weight:500;
+}
+
+/* ---------- Output cards ---------- */
+.cards-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:12px;
+}
+@media (max-width:760px){.cards-grid{grid-template-columns:repeat(2,1fr);}}
+.card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px 14px 12px;box-shadow:var(--shadow);
+}
+.card .label{font-size:11px;color:var(--text-mute);font-weight:600;text-transform:uppercase;letter-spacing:.4px;display:flex;align-items:center;}
+.card .num{font-family:var(--mono);font-size:19px;font-weight:600;margin-top:6px;color:var(--text);}
+.card.hero .num{color:var(--blue);font-size:23px;}
+.card.hero{grid-column:span 2;}
+
+/* ---------- Timeline (signature element) ---------- */
+.timeline-wrap{overflow-x:auto;padding:26px 6px 10px;}
+.timeline{display:flex;align-items:flex-end;position:relative;min-width:max-content;padding:0 10px;height:96px;}
+.timeline .rail{position:absolute;left:10px;right:10px;bottom:26px;height:2px;background:var(--border);}
+.tnode{
+  position:relative;display:flex;flex-direction:column;align-items:center;width:46px;flex:0 0 auto;
+}
+.tnode .dot{
+  width:11px;height:11px;border-radius:50%;background:var(--blue);border:2px solid var(--bg);
+  box-shadow:0 0 0 1px var(--blue);margin-bottom:26px;z-index:2;
+  animation:pop .4s ease backwards;
+}
+.tnode.final .dot{width:16px;height:16px;background:var(--amber);box-shadow:0 0 0 1px var(--amber);}
+.tnode .amt{position:absolute;bottom:34px;font-family:var(--mono);font-size:10px;color:var(--text-mute);white-space:nowrap;}
+.tnode.final .amt{color:var(--amber);font-weight:600;}
+.tnode .t{font-size:10px;color:var(--text-faint);margin-top:-24px;font-family:var(--mono);}
+@keyframes pop{from{transform:scale(0);}to{transform:scale(1);}}
+
+/* ---------- Chart / gauge row ---------- */
+.viz-row{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px;}
+@media (max-width:980px){.viz-row{grid-template-columns:1fr;}}
+.chart-box{height:260px;position:relative;}
+.gauge-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.gauge-card{text-align:center;}
+.gauge-tag{
+  display:inline-block;margin-top:8px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;
+  letter-spacing:.3px;
+}
+.tag-low{background:rgba(14,159,95,0.12);color:var(--green);}
+.tag-medium{background:rgba(181,121,10,0.12);color:var(--amber);}
+.tag-high{background:rgba(217,48,37,0.12);color:var(--red);}
+.tag-vhigh{background:rgba(217,48,37,0.18);color:var(--red);}
+
+/* ---------- Sensitivity table ---------- */
+table.sens{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;}
+table.sens th{
+  text-align:right;padding:8px 10px;color:var(--text-mute);font-family:var(--sans);font-size:11px;
+  text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);font-weight:700;
+}
+table.sens th:first-child, table.sens td:first-child{text-align:left;}
+table.sens td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--border);}
+table.sens tr.current{background:var(--blue-soft);}
+table.sens tr.current td{font-weight:700;color:var(--blue);}
+.chg-pos{color:var(--green);}
+.chg-neg{color:var(--red);}
+
+.section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.section-title h2{margin:0;}
+.export-row{display:flex;gap:8px;}
+footer.note{margin-top:26px;font-size:11.5px;color:var(--text-faint);line-height:1.6;}
+</style>
+</head>
+<body data-theme="light">
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">BV</div>
+      <div class="brand-text">
+        <h1>Bond Valuation Terminal</h1>
+        <span>Fixed Income Analytics</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="copyBtn">Copy Results</button>
+      <button class="icon-btn" id="pdfBtn">Export PDF</button>
+      <button class="icon-btn" id="xlsBtn">Export Excel</button>
+      <button class="icon-btn" id="resetBtn">Reset</button>
+      <button class="icon-btn primary" id="themeBtn">Dark Mode</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- ============ INPUT PANEL ============ -->
+    <div>
+      <div class="panel">
+        <h2>Instrument Inputs</h2>
+
+        <div class="solve-toggle">
+          <button id="modeYtm" class="active">Enter YTM → Solve Price</button>
+          <button id="modePrice">Enter Price → Solve YTM</button>
+        </div>
+
+        <div class="error-banner" id="errorBanner"></div>
+
+        <div class="field">
+          <div class="field-label"><span>Face Value</span></div>
+          <input type="number" id="faceValue" value="1000" min="0.01" step="1">
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span>Coupon Rate (% p.a.)
+            <span class="tt"><span class="q">?</span><span class="bubble">Annual stated coupon rate. Paid according to the selected frequency.</span></span>
+          </span><span class="val" id="couponVal">6.00%</span></div>
+          <input type="number" id="couponRate" value="6" min="0" step="0.05">
+          <input type="range" id="couponSlider" min="0" max="20" step="0.05" value="6">
+        </div>
+
+        <div class="field" id="ytmField">
+          <div class="field-label"><span>Market Yield / YTM (% p.a.)
+            <span class="tt"><span class="q">?</span><span class="bubble">Yield to Maturity: the annualized return if the bond is held to maturity, reinvesting coupons at the same rate.</span></span>
+          </span><span class="val" id="ytmVal">8.00%</span></div>
+          <input type="number" id="ytmRate" value="8" step="0.05">
+          <input type="range" id="ytmSlider" min="0" max="25" step="0.05" value="8">
+        </div>
+
+        <div class="field" id="priceField" style="display:none;">
+          <div class="field-label"><span>Clean Price</span></div>
+          <input type="number" id="cleanPrice" value="950" min="0.01" step="0.01">
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span>Years to Maturity</span><span class="val" id="yearsVal">10.0</span></div>
+          <input type="number" id="years" value="10" min="0.5" step="0.5">
+          <input type="range" id="yearsSlider" min="0.5" max="30" step="0.5" value="10">
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span>Coupon Frequency</span></div>
+          <select id="freq">
+            <option value="1">Annual</option>
+            <option value="2" selected>Semi-Annual</option>
+            <option value="4">Quarterly</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Key Metrics</h2>
+        <div class="field" style="margin-bottom:10px;"><div class="field-label"><span>Periodic Coupon</span><span class="val" id="m_pcoupon">—</span></div></div>
+        <div class="field" style="margin-bottom:10px;"><div class="field-label"><span>Total Periods (n)</span><span class="val" id="m_periods">—</span></div></div>
+        <div class="field" style="margin-bottom:10px;"><div class="field-label"><span>Periodic Yield</span><span class="val" id="m_pyield">—</span></div></div>
+        <div class="field" style="margin-bottom:0;"><div class="field-label"><span>Accrued Interest
+          <span class="tt"><span class="q">?</span><span class="bubble">Assumes settlement falls exactly halfway through the current coupon period (half a coupon accrued).</span></span>
+        </span><span class="val" id="m_accrued">—</span></div></div>
+      </div>
+    </div>
+
+    <!-- ============ OUTPUT AREA ============ -->
+    <div>
+      <div class="panel">
+        <div class="section-title"><h2>Valuation Output</h2></div>
+        <div class="cards-grid">
+          <div class="card hero"><div class="label">Clean Bond Price</div><div class="num" id="o_price">—</div></div>
+          <div class="card"><div class="label">Dirty Price</div><div class="num" id="o_dirty">—</div></div>
+          <div class="card"><div class="label">Current Yield</div><div class="num" id="o_cy">—</div></div>
+          <div class="card"><div class="label">Annual Coupon</div><div class="num" id="o_acoupon">—</div></div>
+          <div class="card"><div class="label">YTM (Annualized)
+            <span class="tt"><span class="q">?</span><span class="bubble">If you entered price, this is the yield solved via bisection to match that price.</span></span>
+          </div><div class="num" id="o_ytm">—</div></div>
+          <div class="card"><div class="label">Macaulay Duration
+            <span class="tt"><span class="q">?</span><span class="bubble">Present-value-weighted average time (in years) to receive the bond's cash flows.</span></span>
+          </div><div class="num" id="o_mac">—</div></div>
+          <div class="card"><div class="label">Modified Duration
+            <span class="tt"><span class="q">?</span><span class="bubble">Approximate % price change for a 1% change in yield. Modified = Macaulay / (1 + YTM/m).</span></span>
+          </div><div class="num" id="o_mod">—</div></div>
+          <div class="card"><div class="label">Convexity
+            <span class="tt"><span class="q">?</span><span class="bubble">Measures the curvature of the price-yield relationship — how much duration itself changes as yields move.</span></span>
+          </div><div class="num" id="o_conv">—</div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Cash Flow Timeline</h2>
+        <div class="timeline-wrap"><div class="timeline" id="timeline"><div class="rail"></div></div></div>
+      </div>
+
+      <div class="viz-row">
+        <div class="panel">
+          <h2>Price vs. Yield</h2>
+          <div class="chart-box"><canvas id="priceChart"></canvas></div>
+        </div>
+        <div class="panel">
+          <h2>Risk Profile</h2>
+          <div class="gauge-row">
+            <div class="gauge-card">
+              <svg width="140" height="90" viewBox="0 0 140 90" id="gaugeSvg"></svg>
+              <div style="font-size:11px;color:var(--text-mute);font-weight:600;">Interest-Rate Risk</div>
+              <span class="gauge-tag" id="gaugeTag">—</span>
+            </div>
+            <div class="gauge-card">
+              <div style="height:90px;display:flex;align-items:center;justify-content:center;">
+                <div style="font-family:var(--mono);font-size:28px;font-weight:700;" id="convBig">—</div>
+              </div>
+              <div style="font-size:11px;color:var(--text-mute);font-weight:600;">Convexity Level</div>
+              <span class="gauge-tag" id="convTag">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="section-title">
+          <h2>Sensitivity Analysis</h2>
+        </div>
+        <table class="sens" id="sensTable">
+          <thead><tr><th>Δ Yield</th><th>Yield</th><th>Estimated Price</th><th>% Change</th></tr></thead>
+          <tbody id="sensBody"></tbody>
+        </table>
+      </div>
+
+      <footer class="note">
+        Educational fixed-income calculator. Bond pricing assumes flat-rate discounting at a single yield to maturity;
+        accrued interest assumes settlement exactly halfway through the current coupon period. Not investment advice.
+      </footer>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   CORE BOND MATH
+   ========================================================================= */
+function bondPrice(F, couponRate, ytm, years, m){
+  const n = Math.round(years*m);
+  const r = ytm/m;
+  const c = F*couponRate/m;
+  let pv = 0;
+  for(let t=1;t<=n;t++){
+    const cf = (t===n) ? c+F : c;
+    pv += cf/Math.pow(1+r,t);
+  }
+  return pv;
+}
+function ytmFromPrice(F, couponRate, years, m, target){
+  let lo=1e-8, hi=5.0;
+  for(let i=0;i<200;i++){
+    const mid=(lo+hi)/2;
+    const p = bondPrice(F, couponRate, mid*m, years, m);
+    if(p>target) lo=mid; else hi=mid;
+  }
+  return (lo+hi)/2*m;
+}
+function fullMetrics(F, couponRate, ytm, years, m){
+  const n = Math.round(years*m);
+  const r = ytm/m;
+  const c = F*couponRate/m;
+  const P = bondPrice(F, couponRate, ytm, years, m);
+  let macSum=0, convSum=0;
+  for(let t=1;t<=n;t++){
+    const cf = (t===n) ? c+F : c;
+    macSum += (cf*(t/m))/Math.pow(1+r,t);
+    convSum += (cf*t*(t+1))/Math.pow(1+r,t+2);
+  }
+  const macaulay = macSum/P;
+  const modified = macaulay/(1+r);
+  const convexity = convSum/(P*m*m);
+  const accrued = c/2;
+  const dirty = P + accrued;
+  const currentYield = (F*couponRate)/P;
+  return {n, r, c, price:P, macaulay, modified, convexity, accrued, dirty, currentYield, annualCoupon:F*couponRate};
+}
+
+/* =========================================================================
+   STATE / DOM
+   ========================================================================= */
+const el = id => document.getElementById(id);
+let mode = 'ytm'; // 'ytm' or 'price'
+let priceChart = null;
+
+const inputs = {
+  faceValue: el('faceValue'), couponRate: el('couponRate'), couponSlider: el('couponSlider'),
+  ytmRate: el('ytmRate'), ytmSlider: el('ytmSlider'), cleanPrice: el('cleanPrice'),
+  years: el('years'), yearsSlider: el('yearsSlider'), freq: el('freq')
+};
+
+function fmtCur(x){
+  if(!isFinite(x)) return '—';
+  return x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtPct(x){ return (isFinite(x) ? (x*100).toFixed(3) : '—') + '%'; }
+function fmtNum(x,d=3){ return isFinite(x) ? x.toFixed(d) : '—'; }
+
+function validate(F, cr, years, ytmOrPrice, isPrice){
+  const errs = [];
+  if(!(F>0)) errs.push('Face Value must be greater than 0.');
+  if(!(cr>=0)) errs.push('Coupon Rate cannot be negative.');
+  if(!(years>0)) errs.push('Years to Maturity must be greater than 0.');
+  if(isPrice){ if(!(ytmOrPrice>0)) errs.push('Clean Price must be greater than 0.'); }
+  else { if(!(ytmOrPrice>-100)) errs.push('YTM must be greater than -100%.'); }
+  return errs;
+}
+
+function recalc(){
+  const F = parseFloat(inputs.faceValue.value);
+  const couponPct = parseFloat(inputs.couponRate.value);
+  const years = parseFloat(inputs.years.value);
+  const m = parseInt(inputs.freq.value);
+  const couponRate = couponPct/100;
+
+  let ytmPct, priceInput;
+  if(mode==='price'){
+    priceInput = parseFloat(inputs.cleanPrice.value);
+  } else {
+    ytmPct = parseFloat(inputs.ytmRate.value);
+  }
+
+  const errs = validate(F, couponRate, years, mode==='price'?priceInput:ytmPct, mode==='price');
+  const banner = el('errorBanner');
+  if(errs.length){
+    banner.style.display='block';
+    banner.textContent = errs.join(' ');
+    return;
+  }
+  banner.style.display='none';
+
+  let ytm;
+  if(mode==='price'){
+    ytm = ytmFromPrice(F, couponRate, years, m, priceInput);
+    el('ytmVal').textContent = (ytm*100).toFixed(3)+'%';
+  } else {
+    ytm = ytmPct/100;
+  }
+
+  const met = fullMetrics(F, couponRate, ytm, years, m);
+
+  // update side labels
+  el('couponVal').textContent = couponPct.toFixed(2)+'%';
+  el('yearsVal').textContent = years.toFixed(1);
+  if(mode!=='price') el('ytmVal').textContent = ytmPct.toFixed(2)+'%';
+
+  // Key metrics panel
+  el('m_pcoupon').textContent = fmtCur(met.c);
+  el('m_periods').textContent = met.n;
+  el('m_pyield').textContent = fmtPct(met.r);
+  el('m_accrued').textContent = fmtCur(met.accrued);
+
+  // Output cards
+  el('o_price').textContent = fmtCur(met.price);
+  el('o_dirty').textContent = fmtCur(met.dirty);
+  el('o_cy').textContent = fmtPct(met.currentYield);
+  el('o_acoupon').textContent = fmtCur(met.annualCoupon);
+  el('o_ytm').textContent = fmtPct(ytm);
+  el('o_mac').textContent = fmtNum(met.macaulay)+' yrs';
+  el('o_mod').textContent = fmtNum(met.modified);
+  el('o_conv').textContent = fmtNum(met.convexity,2);
+
+  renderTimeline(F, met.c, met.n, m);
+  renderChart(F, couponRate, ytm, years, m);
+  renderGauge(met.modified);
+  renderConvexity(met.convexity);
+  renderSensitivity(F, couponRate, ytm, years, m, met.price);
+
+  window._lastMetrics = {F, couponPct, ytm, years, m, met};
+}
+
+/* ---------------- Timeline ---------------- */
+function renderTimeline(F, c, n, m){
+  const wrap = el('timeline');
+  wrap.querySelectorAll('.tnode').forEach(node=>node.remove());
+  const maxNodes = 40;
+  const step = n>maxNodes ? Math.ceil(n/maxNodes) : 1;
+  // Build the list of period indices to display, always including the final period exactly.
+  const ts = [];
+  for(let t=1;t<n;t+=step) ts.push(t);
+  ts.push(n); // guarantee the true final cash flow (coupon + face value) is always shown
+  ts.forEach((t,idx)=>{
+    const isFinal = (t===n);
+    const node = document.createElement('div');
+    node.className = 'tnode'+(isFinal?' final':'');
+    const amt = isFinal ? (c+F) : c;
+    node.style.animationDelay = (idx*0.02)+'s';
+    node.innerHTML = `<span class="amt">${amt.toLocaleString('en-US',{maximumFractionDigits:0})}</span><span class="dot"></span><span class="t">P${t}</span>`;
+    wrap.appendChild(node);
+  });
+}
+
+/* ---------------- Price vs YTM chart ---------------- */
+function renderChart(F, couponRate, ytm, years, m){
+  const ctx = el('priceChart').getContext('2d');
+  const points = [];
+  const lo = Math.max(0.0001, ytm-0.05);
+  const hi = ytm+0.05;
+  const steps = 40;
+  for(let i=0;i<=steps;i++){
+    const y = lo + (hi-lo)*i/steps;
+    points.push({x:(y*100), y: bondPrice(F, couponRate, y, years, m)});
+  }
+  const currentPoint = {x: ytm*100, y: bondPrice(F, couponRate, ytm, years, m)};
+  const styles = getComputedStyle(document.body);
+  const blue = styles.getPropertyValue('--blue').trim();
+  const amber = styles.getPropertyValue('--amber').trim();
+  const mute = styles.getPropertyValue('--text-mute').trim();
+
+  if(priceChart) priceChart.destroy();
+  priceChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      datasets:[
+        {label:'Price', data:points, borderColor:blue, backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:0.15},
+        {label:'Current', data:[currentPoint], borderColor:amber, backgroundColor:amber, pointRadius:6, pointHoverRadius:7, showLine:false, type:'scatter'}
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{type:'linear', title:{display:true,text:'YTM (%)',color:mute}, ticks:{color:mute,callback:v=>v.toFixed(1)}, grid:{color:'rgba(128,128,128,0.1)'}},
+        y:{title:{display:true,text:'Price',color:mute}, ticks:{color:mute}, grid:{color:'rgba(128,128,128,0.1)'}}
+      },
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+/* ---------------- Duration gauge ---------------- */
+function renderGauge(modDuration){
+  const svg = el('gaugeSvg');
+  const maxD = 20;
+  const clamped = Math.min(modDuration, maxD);
+  const angle = Math.PI * (clamped/maxD); // 0 to PI across semicircle
+  const cx=70, cy=80, rad=60;
+  // Zone boundaries mirror the Low/Medium/High/Very High thresholds used in the label below (3 / 7 / 12 / 20 yrs)
+  const zones = [
+    {from:0, to:3/maxD, color:'#0E9F5F'},
+    {from:3/maxD, to:7/maxD, color:'#B5790A'},
+    {from:7/maxD, to:12/maxD, color:'#D9732A'},
+    {from:12/maxD, to:1, color:'#D93025'}
+  ];
+  let arcs = '';
+  zones.forEach(z=>{
+    const a0 = Math.PI - Math.PI*z.from;
+    const a1 = Math.PI - Math.PI*z.to;
+    const x0 = cx + rad*Math.cos(a0), y0 = cy - rad*Math.sin(a0);
+    const x1 = cx + rad*Math.cos(a1), y1 = cy - rad*Math.sin(a1);
+    arcs += `<path d="M ${x0} ${y0} A ${rad} ${rad} 0 0 1 ${x1} ${y1}" stroke="${z.color}" stroke-width="10" fill="none" stroke-linecap="round"/>`;
+  });
+  const needleAngle = Math.PI - angle;
+  const nx = cx + (rad-14)*Math.cos(needleAngle);
+  const ny = cy - (rad-14)*Math.sin(needleAngle);
+  svg.innerHTML = arcs + `<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="currentColor" stroke-width="2.5"/><circle cx="${cx}" cy="${cy}" r="4" fill="currentColor"/>`;
+
+  let label, cls;
+  if(modDuration<3){label='Low';cls='tag-low';}
+  else if(modDuration<7){label='Medium';cls='tag-medium';}
+  else if(modDuration<12){label='High';cls='tag-high';}
+  else {label='Very High';cls='tag-vhigh';}
+  const tag = el('gaugeTag');
+  tag.textContent = label + ' Risk';
+  tag.className = 'gauge-tag '+cls;
+}
+
+/* ---------------- Convexity indicator ---------------- */
+function renderConvexity(conv){
+  el('convBig').textContent = conv.toFixed(1);
+  let label, cls;
+  if(conv<50){label='Low Convexity';cls='tag-low';}
+  else if(conv<150){label='Medium Convexity';cls='tag-medium';}
+  else {label='High Convexity';cls='tag-high';}
+  const tag = el('convTag');
+  tag.textContent = label;
+  tag.className='gauge-tag '+cls;
+}
+
+/* ---------------- Sensitivity table ---------------- */
+function renderSensitivity(F, couponRate, ytm, years, m, basePrice){
+  const deltas = [-0.02,-0.015,-0.01,-0.005,0,0.005,0.01,0.015,0.02];
+  const body = el('sensBody');
+  body.innerHTML='';
+  deltas.forEach(d=>{
+    const y = Math.max(0.0000001, ytm+d);
+    const p = bondPrice(F, couponRate, y, years, m);
+    const chg = (p-basePrice)/basePrice;
+    const tr = document.createElement('tr');
+    if(d===0) tr.className='current';
+    tr.innerHTML = `<td>${d===0?'Current':(d>0?'+':'')+(d*100).toFixed(2)+'%'}</td>
+      <td>${(y*100).toFixed(3)}%</td>
+      <td>${fmtCur(p)}</td>
+      <td class="${chg>0?'chg-pos':(chg<0?'chg-neg':'')}">${d===0?'—':(chg>0?'+':'')+(chg*100).toFixed(2)+'%'}</td>`;
+    body.appendChild(tr);
+  });
+}
+
+/* =========================================================================
+   EVENTS
+   ========================================================================= */
+function syncSliderInput(slider, input){
+  slider.addEventListener('input', ()=>{ input.value = slider.value; recalc(); });
+  input.addEventListener('input', ()=>{ slider.value = input.value; recalc(); });
+}
+syncSliderInput(inputs.couponSlider, inputs.couponRate);
+syncSliderInput(inputs.ytmSlider, inputs.ytmRate);
+syncSliderInput(inputs.yearsSlider, inputs.years);
+inputs.faceValue.addEventListener('input', recalc);
+inputs.cleanPrice.addEventListener('input', recalc);
+inputs.freq.addEventListener('change', recalc);
+
+el('modeYtm').addEventListener('click', ()=>{
+  mode='ytm';
+  el('modeYtm').classList.add('active'); el('modePrice').classList.remove('active');
+  el('ytmField').style.display='block'; el('priceField').style.display='none';
+  recalc();
+});
+el('modePrice').addEventListener('click', ()=>{
+  mode='price';
+  el('modePrice').classList.add('active'); el('modeYtm').classList.remove('active');
+  el('priceField').style.display='block'; el('ytmField').style.display='none';
+  recalc();
+});
+
+el('themeBtn').addEventListener('click', ()=>{
+  const cur = document.body.getAttribute('data-theme');
+  const next = cur==='light' ? 'dark' : 'light';
+  document.body.setAttribute('data-theme', next);
+  el('themeBtn').textContent = next==='light' ? 'Dark Mode' : 'Light Mode';
+  recalc(); // re-render chart/gauge with new theme colors
+});
+
+el('resetBtn').addEventListener('click', ()=>{
+  inputs.faceValue.value=1000; inputs.couponRate.value=6; inputs.couponSlider.value=6;
+  inputs.ytmRate.value=8; inputs.ytmSlider.value=8; inputs.cleanPrice.value=950;
+  inputs.years.value=10; inputs.yearsSlider.value=10; inputs.freq.value=2;
+  if(mode!=='ytm') el('modeYtm').click(); else recalc();
+});
+
+el('copyBtn').addEventListener('click', ()=>{
+  const d = window._lastMetrics;
+  if(!d) return;
+  const text = `Bond Valuation Summary
+Face Value: ${fmtCur(d.F)}
+Coupon Rate: ${d.couponPct.toFixed(2)}%
+YTM: ${(d.ytm*100).toFixed(3)}%
+Years to Maturity: ${d.years}
+Frequency: ${d.m}x/yr
+Clean Price: ${fmtCur(d.met.price)}
+Dirty Price: ${fmtCur(d.met.dirty)}
+Current Yield: ${fmtPct(d.met.currentYield)}
+Macaulay Duration: ${fmtNum(d.met.macaulay)} yrs
+Modified Duration: ${fmtNum(d.met.modified)}
+Convexity: ${fmtNum(d.met.convexity,2)}`;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn = el('copyBtn'); const orig = btn.textContent;
+    btn.textContent='Copied!'; setTimeout(()=>btn.textContent=orig,1400);
+  });
+});
+
+el('pdfBtn').addEventListener('click', ()=>{
+  const d = window._lastMetrics;
+  if(!d) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(16); doc.text('Bond Valuation Report', 14, 18);
+  doc.setFontSize(10); doc.setTextColor(100);
+  doc.text(`Generated ${new Date().toLocaleString()}`, 14, 24);
+  doc.autoTable({
+    startY: 30,
+    head:[['Input','Value']],
+    body:[
+      ['Face Value', fmtCur(d.F)],
+      ['Coupon Rate', d.couponPct.toFixed(2)+'%'],
+      ['YTM (annualized)', (d.ytm*100).toFixed(3)+'%'],
+      ['Years to Maturity', d.years],
+      ['Coupon Frequency', d.m+'x / year'],
+    ]
+  });
+  doc.autoTable({
+    startY: doc.lastAutoTable.finalY+8,
+    head:[['Metric','Value']],
+    body:[
+      ['Clean Price', fmtCur(d.met.price)],
+      ['Dirty Price', fmtCur(d.met.dirty)],
+      ['Accrued Interest', fmtCur(d.met.accrued)],
+      ['Current Yield', fmtPct(d.met.currentYield)],
+      ['Macaulay Duration (yrs)', fmtNum(d.met.macaulay)],
+      ['Modified Duration', fmtNum(d.met.modified)],
+      ['Convexity', fmtNum(d.met.convexity,2)],
+    ]
+  });
+  const rows=[];
+  const deltas = [-0.02,-0.015,-0.01,-0.005,0,0.005,0.01,0.015,0.02];
+  deltas.forEach(dl=>{
+    const y = Math.max(0.0000001, d.ytm+dl);
+    const p = bondPrice(d.F, d.couponPct/100, y, d.years, d.m);
+    rows.push([dl===0?'Current':(dl>0?'+':'')+(dl*100).toFixed(2)+'%', (y*100).toFixed(3)+'%', fmtCur(p)]);
+  });
+  doc.autoTable({ startY: doc.lastAutoTable.finalY+8, head:[['Δ Yield','Yield','Estimated Price']], body: rows });
+  doc.save('bond_valuation_report.pdf');
+});
+
+el('xlsBtn').addEventListener('click', ()=>{
+  const d = window._lastMetrics;
+  if(!d) return;
+  const deltas = [-0.02,-0.015,-0.01,-0.005,0,0.005,0.01,0.015,0.02];
+  const rows = [['Delta Yield','Yield (%)','Estimated Price','% Change']];
+  deltas.forEach(dl=>{
+    const y = Math.max(0.0000001, d.ytm+dl);
+    const p = bondPrice(d.F, d.couponPct/100, y, d.years, d.m);
+    const chg = (p-d.met.price)/d.met.price;
+    rows.push([dl===0?'Current':(dl*100).toFixed(2)+'%', (y*100).toFixed(3), p.toFixed(2), (chg*100).toFixed(2)+'%']);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sensitivity');
+  XLSX.writeFile(wb, 'bond_sensitivity.xlsx');
+});
+
+recalc();
+</script>
+</body>
+</html>
